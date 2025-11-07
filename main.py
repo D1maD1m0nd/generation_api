@@ -49,7 +49,7 @@ app.mount("/result", StaticFiles(directory="result"), name="result")
 @app.post('/process')
 async def api_process(
     person: UploadFile = File(...),
-    clothe: UploadFile = File(...),
+    cloth: UploadFile = File(...),
     authorized: bool = Depends(verify_token)
 ):
     """
@@ -61,7 +61,7 @@ async def api_process(
     try:
         # Читаем байты из загруженных файлов
         img1_bytes = await person.read()
-        img2_bytes = await clothe.read()
+        img2_bytes = await cloth.read()
         
         # Обработка
         result_bytes = process_two_images(img1_bytes, img2_bytes)
