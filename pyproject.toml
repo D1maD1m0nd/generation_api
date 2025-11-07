@@ -1,0 +1,22 @@
+[project]
+name = "qwen-image-edit"
+version = "0.1.0"
+description = "Qwen Image Edit API"
+requires-python = ">=3.12"
+dependencies = [
+    "transformers>=4.40.0",
+    "accelerate>=0.25.0",
+    "safetensors>=0.4.0",
+    "pillow>=10.0.0",
+    "peft>=0.10.0",
+    "fastapi>=0.104.0",
+    "uvicorn>=0.24.0",
+    "python-multipart>=0.0.6",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "python-dotenv>=1.0.0",
+    "diffusers",
+]
+
+[tool.uv.sources]
+diffusers = { git = "https://github.com/huggingface/diffusers.git", rev = "5e8415a3116b045798c973fe6dce0c9efc130d03" }
