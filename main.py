@@ -8,6 +8,8 @@ import uvicorn
 import random
 import string
 
+from starlette.middleware.cors import CORSMiddleware
+
 from generation_service import process_two_images
 from settings import settings
 
@@ -27,6 +29,19 @@ async def verify_token(authorization: str = Header(...)):
     return True
 
 app = FastAPI()
+origins = [
+    "http://localhost",
+    "http://localhost:8080",
+    "http://localhost:4200",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Монтируем папку result как статический контент
 app.mount("/result", StaticFiles(directory="result"), name="result")
