@@ -8,6 +8,8 @@ from pathlib import Path
 from io import BytesIO
 import threading
 
+from settings import settings
+
 # Блокировка для GPU (только одна генерация за раз)
 gpu_lock = threading.Lock()
 
@@ -29,7 +31,7 @@ pipeline = QwenImageEditPlusPipeline.from_pretrained("Qwen/Qwen-Image-Edit-2509"
 print("pipeline loaded")
 
 # Загрузка LoRA (ваш код)
-loras_dir = Path("loras")
+loras_dir = Path(settings.loras_dir_path)
 if loras_dir.exists():
     lora_files = list(loras_dir.glob("*.safetensors")) + list(loras_dir.glob("*.pt")) + list(loras_dir.glob("*.bin"))
 
