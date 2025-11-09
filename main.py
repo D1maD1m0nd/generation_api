@@ -96,16 +96,6 @@ async def health():
     return {"status": "ok"}
 
 if __name__ == "__main__":
-    if settings.mode == "production":
         uvicorn.run(
             app,
-            host='0.0.0.0',
-            port=443,
-            ssl_keyfile="certs/key.pem",
-            ssl_certfile="certs/cert.pem"
-        )
-    else:
-        uvicorn.run(
-            app,
-            host='0.0.0.0',
-            port=80)
+            host='0.0.0.0')
