@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, File, UploadFile, Header, Depends
-from fastapi.responses import Response, JSONResponse
+from fastapi.responses import  JSONResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 import random
@@ -10,12 +10,14 @@ import string
 
 from starlette.middleware.cors import CORSMiddleware
 
+from db import init_db, get_account_by_api_key
 from generation_service import process_two_images
 from settings import settings
 
 # Создаем папку для результатов
 RESULTS_DIR = Path("result/images")
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+init_db()
 
 # Генерация случайного имени файла
 def generate_random_filename(length=12):
@@ -24,15 +26,23 @@ def generate_random_filename(length=12):
 
 # Проверка токена
 async def verify_token(authorization: str = Header(...)):
-    if authorization != f"Bearer {settings.api_key}":
-        raise HTTPException(status_code=401, detail="Invalid API key")
-    return True
+    # отбрасываем 'Bearer ' (если есть)
+    api_key = authorization.replace("Bearer ", "").strip()
+
+    account = get_account_by_api_key(api_key, active=True)
+
+    if not account:
+        raise HTTPException(status_code=401, detail="Invalid or inactive API key")
+
+    # Можно вернуть сам account, если потом нужно знать компанию/емейл
+    return account
 
 app = FastAPI()
 origins = [
     "http://localhost",
     "http://localhost:8080",
     "http://localhost:4200",
+    "https://fittingroom-prod.nextry.app"
 ]
 
 app.add_middleware(
@@ -60,11 +70,11 @@ async def api_process(
     """
     try:
         # Читаем байты из загруженных файлов
-        img1_bytes = await person.read()
-        img2_bytes = await cloth.read()
+        person_bytes = await person.read()
+        cloth_bytes = await cloth.read()
         
         # Обработка
-        result_bytes = process_two_images(img1_bytes, img2_bytes)
+        result_bytes = process_two_images(cloth_bytes, person_bytes)
         
         # Генерируем случайное имя файла
         filename = f"{generate_random_filename(12)}.png"
@@ -84,10 +94,6 @@ async def api_process(
 @app.get('/health')
 async def health():
     return {"status": "ok"}
-
-@app.get('/ping')
-async def ping():
-    return "pong"
 
 if __name__ == "__main__":
     print("🚀 Запуск API сервера на порту 80...")
