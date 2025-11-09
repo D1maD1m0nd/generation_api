@@ -11,7 +11,7 @@ import threading
 from settings import settings
 
 # Блокировка для GPU (только одна генерация за раз)
-gpu_lock = threading.Lock()
+
 
 # Включаем дефрагментацию памяти CUDA
 os.environ['PYTORCH_ALLOC_CONF'] = 'expandable_segments:True'
@@ -26,56 +26,58 @@ SEED = 456
 GENERATION_SIZE = 1024
 LORA_WEIGHTS = [0.66, 1.0, 0.77]
 
-# Загружаем модель один раз
-pipeline = QwenImageEditPlusPipeline.from_pretrained("Qwen/Qwen-Image-Edit-2509", torch_dtype=torch.bfloat16)
-print("pipeline loaded")
+if settings.mode == "production":
+    gpu_lock = threading.Lock()
+    # Загружаем модель один раз
+    pipeline = QwenImageEditPlusPipeline.from_pretrained("Qwen/Qwen-Image-Edit-2509", torch_dtype=torch.bfloat16)
+    print("pipeline loaded")
 
-# Загрузка LoRA (ваш код)
-loras_dir = Path(settings.loras_dir_path)
-if loras_dir.exists():
-    lora_files = list(loras_dir.glob("*.safetensors")) + list(loras_dir.glob("*.pt")) + list(loras_dir.glob("*.bin"))
+    # Загрузка LoRA (ваш код)
+    loras_dir = Path(settings.loras_dir_path)
+    if loras_dir.exists():
+        lora_files = list(loras_dir.glob("*.safetensors")) + list(loras_dir.glob("*.pt")) + list(loras_dir.glob("*.bin"))
 
-    if lora_files:
-        print(f"\n=== Найдено LoRA файлов: {len(lora_files)} ===")
-        adapter_names = []
+        if lora_files:
+            print(f"\n=== Найдено LoRA файлов: {len(lora_files)} ===")
+            adapter_names = []
 
-        for idx, lora_file in enumerate(lora_files):
-            adapter_name = f"lora_{idx}"
-            print(f"  [{idx + 1}] Загрузка: {lora_file.name}")
-            try:
-                pipeline.load_lora_weights(
-                    str(lora_file.parent),
-                    weight_name=lora_file.name,
-                    adapter_name=adapter_name,
-                )
-                adapter_names.append(adapter_name)
-                print(f"      ✓ Успешно загружен как '{adapter_name}'")
-            except Exception as e:
-                print(f"      ✗ Ошибка: {e}")
+            for idx, lora_file in enumerate(lora_files):
+                adapter_name = f"lora_{idx}"
+                print(f"  [{idx + 1}] Загрузка: {lora_file.name}")
+                try:
+                    pipeline.load_lora_weights(
+                        str(lora_file.parent),
+                        weight_name=lora_file.name,
+                        adapter_name=adapter_name,
+                    )
+                    adapter_names.append(adapter_name)
+                    print(f"      ✓ Успешно загружен как '{adapter_name}'")
+                except Exception as e:
+                    print(f"      ✗ Ошибка: {e}")
 
-        if adapter_names:
-            if LORA_WEIGHTS and len(LORA_WEIGHTS) == len(adapter_names):
-                adapter_weights = LORA_WEIGHTS
-            else:
-                adapter_weights = [1.0] * len(adapter_names)
+            if adapter_names:
+                if LORA_WEIGHTS and len(LORA_WEIGHTS) == len(adapter_names):
+                    adapter_weights = LORA_WEIGHTS
+                else:
+                    adapter_weights = [1.0] * len(adapter_names)
 
-            pipeline.set_adapters(adapter_names, adapter_weights=adapter_weights)
-            print(f"\n✓ Активировано {len(adapter_names)} LoRA адаптеров")
+                pipeline.set_adapters(adapter_names, adapter_weights=adapter_weights)
+                print(f"\n✓ Активировано {len(adapter_names)} LoRA адаптеров")
 
-pipeline.to('cuda')
-pipeline.set_progress_bar_config(disable=None)
+    pipeline.to('cuda')
+    pipeline.set_progress_bar_config(disable=None)
 
-try:
-    pipeline.enable_vae_slicing()
-    print("✓ VAE slicing включен")
-except:
-    pass
+    try:
+        pipeline.enable_vae_slicing()
+        print("✓ VAE slicing включен")
+    except:
+        pass
 
-try:
-    pipeline.enable_vae_tiling()
-    print("✓ VAE tiling включен")
-except:
-    pass
+    try:
+        pipeline.enable_vae_tiling()
+        print("✓ VAE tiling включен")
+    except:
+        pass
 
 
 def fit_to_square(img, size):

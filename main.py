@@ -17,6 +17,10 @@ from settings import settings
 # Создаем папку для результатов
 RESULTS_DIR = Path("result/images")
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+DOCS_DIR = Path("docs")
+DOCS_DIR.mkdir(parents=True, exist_ok=True)
+
 init_db()
 
 # Генерация случайного имени файла
@@ -55,6 +59,7 @@ app.add_middleware(
 
 # Монтируем папку result как статический контент
 app.mount("/result", StaticFiles(directory="result"), name="result")
+app.mount("/doc", StaticFiles(directory="docs", html=True), name="docs")
 
 @app.post('/process')
 async def api_process(
@@ -95,7 +100,10 @@ async def api_process(
 async def health():
     return {"status": "ok"}
 
+
+#https://api-business.nextry.app/docs
 if __name__ == "__main__":
         uvicorn.run(
             app,
-            host='0.0.0.0')
+            host='0.0.0.0',
+            port=settings.port)
