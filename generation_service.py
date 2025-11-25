@@ -35,7 +35,8 @@ if settings.mode == "production":
     # Загрузка LoRA (ваш код)
     loras_dir = Path(settings.loras_dir_path)
     if loras_dir.exists():
-        lora_files = list(loras_dir.glob("*.safetensors")) + list(loras_dir.glob("*.pt")) + list(loras_dir.glob("*.bin"))
+        lora_files = list(loras_dir.glob("*.safetensors")) + list(loras_dir.glob("*.pt")) + list(
+            loras_dir.glob("*.bin"))
 
         if lora_files:
             print(f"\n=== Найдено LoRA файлов: {len(lora_files)} ===")
@@ -94,6 +95,96 @@ def fit_to_square(img, size):
     square_img.paste(img_resized, (x, y))
 
     return square_img, (x, y, x + new_w, y + new_h)
+
+
+def process_three_images(image1_data, image2_data, image3_data, output_format='PNG'):
+    """
+    Обработка трех изображений - одевает человека в две вещи одежды
+
+    image1_data - первая одежда
+    image2_data - вторая одежда
+    image3_data - человек
+
+    output_format: 'PNG', 'JPEG', 'WEBP' - формат результата
+
+    Возвращает: bytes (картинка в указанном формате)
+    """
+
+    # Определяем что подали и загружаем
+    if isinstance(image1_data, bytes):
+        cloth1 = Image.open(BytesIO(image1_data))
+    else:
+        cloth1 = Image.open(image1_data)
+
+    if isinstance(image2_data, bytes):
+        cloth2 = Image.open(BytesIO(image2_data))
+    else:
+        cloth2 = Image.open(image2_data)
+
+    if isinstance(image3_data, bytes):
+        person = Image.open(BytesIO(image3_data))
+    else:
+        person = Image.open(image3_data)
+
+    print(f"Three images: Cloth1: {cloth1.size}, Cloth2: {cloth2.size}, Person: {person.size}")
+
+    # Логика обработки - размер берём от человека
+    original_width, original_height = person.size
+
+    cloth1_square, _ = fit_to_square(cloth1, GENERATION_SIZE)
+    cloth2_square, _ = fit_to_square(cloth2, GENERATION_SIZE)
+    person_square, person_coords = fit_to_square(person, GENERATION_SIZE)
+
+    inputs = {
+        "image": [cloth1_square, cloth2_square, person_square],  # Порядок: одежда1, одежда2, человек
+        "prompt": PROMPT,
+        "generator": torch.manual_seed(SEED),
+        "true_cfg_scale": TRUE_CFG_SCALE,
+        "negative_prompt": NEGATIVE_PROMPT,
+        "num_inference_steps": NUM_INFERENCE_STEPS,
+        "guidance_scale": GUIDANCE_SCALE,
+        "num_images_per_prompt": 1,
+        "width": GENERATION_SIZE,
+        "height": GENERATION_SIZE,
+    }
+
+    # Генерация (блокируем GPU)
+    start_time = time.time()
+    with gpu_lock:
+        with torch.inference_mode():
+            output = pipeline(**inputs)
+            output_image = output.images[0]
+
+    print(f"Генерация за {time.time() - start_time:.2f} сек")
+
+    # Обрезка и масштабирование - по координатам человека
+    x1, y1, x2, y2 = person_coords
+    cropped_result = output_image.crop((x1, y1, x2, y2))
+    final_image = cropped_result.resize((original_width, original_height), Image.Resampling.LANCZOS)
+
+    # Конвертируем в байты
+    img_bytes = BytesIO()
+
+    # Для JPEG нужно конвертировать в RGB (убрать прозрачность)
+    if output_format.upper() == 'JPEG':
+        if final_image.mode in ('RGBA', 'LA', 'P'):
+            rgb_image = Image.new('RGB', final_image.size, (255, 255, 255))
+            if final_image.mode == 'P':
+                final_image = final_image.convert('RGBA')
+            rgb_image.paste(final_image, mask=final_image.split()[-1] if final_image.mode == 'RGBA' else None)
+            final_image = rgb_image
+
+    final_image.save(img_bytes, format=output_format.upper())
+    result_bytes = img_bytes.getvalue()
+
+    # Очистка памяти
+    del output, output_image, cloth1, cloth2, person
+    del cloth1_square, cloth2_square, person_square
+    del cropped_result, final_image, inputs
+    gc.collect()
+    torch.cuda.empty_cache()
+
+    return result_bytes
 
 
 def process_two_images(image1_data, image2_data, output_format='PNG'):
