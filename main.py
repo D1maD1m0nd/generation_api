@@ -49,6 +49,7 @@ origins = [
     "http://localhost",
     "http://localhost:8080",
     "http://localhost:4200",
+    "http://localhost:4000",
     "https://fittingroom-prod.nextry.app",
     "https://api-business.nextry.app"
 ]
