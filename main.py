@@ -21,6 +21,9 @@ RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 DOCS_DIR = Path("docs")
 DOCS_DIR.mkdir(parents=True, exist_ok=True)
 
+# Путь к папке с образцами
+SAMPLES_DIR = Path("assets/image/sample")
+
 init_db()
 
 
@@ -28,6 +31,28 @@ init_db()
 def generate_random_filename(length=12):
     chars = string.ascii_letters + string.digits
     return ''.join(random.choice(chars) for _ in range(length))
+
+
+# Получение случайной картинки из папки samples
+def get_random_sample_image_path():
+    """Возвращает путь к случайной картинке из папки samples"""
+    if not SAMPLES_DIR.exists():
+        raise FileNotFoundError(f"Samples directory not found: {SAMPLES_DIR}")
+    
+    # Получаем все файлы изображений из папки
+    image_files = [
+        f for f in SAMPLES_DIR.iterdir()
+        if f.is_file() and f.suffix.lower() in ['.jpg', '.jpeg', '.png']
+    ]
+    
+    if not image_files:
+        raise FileNotFoundError(f"No image files found in {SAMPLES_DIR}")
+    
+    # Выбираем случайный файл
+    random_file = random.choice(image_files)
+    
+    # Возвращаем имя файла для URL
+    return random_file.name
 
 
 # Проверка токена
@@ -65,6 +90,7 @@ app.add_middleware(
 # Монтируем папку result как статический контент
 app.mount("/result", StaticFiles(directory="result"), name="result")
 app.mount("/doc", StaticFiles(directory="docs", html=True), name="docs")
+app.mount("/samples", StaticFiles(directory="assets/image/sample"), name="samples")
 
 
 @app.post('/process')
@@ -85,6 +111,13 @@ async def api_process(
     Возвращает: JSON с ссылкой на файл
     """
     try:
+        # В режиме development возвращаем случайную картинку из samples без генерации
+        if settings.mode == "development":
+            random_image_name = get_random_sample_image_path()
+            file_url = f"/samples/{random_image_name}"
+            return JSONResponse(content={"url": file_url, "filename": random_image_name})
+        
+        # В production режиме выполняем генерацию
         # Читаем байты из загруженных файлов
         person_bytes = await person.read()
         cloth_bytes = await cloth.read()
